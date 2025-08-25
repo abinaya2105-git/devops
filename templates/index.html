@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>To‑Do App</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+    body { margin: 0; padding: 2rem; background: #0f172a; color: #e2e8f0; }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1 { margin: 0 0 1rem; }
+    .card { background: #111827; border: 1px solid #1f2937; border-radius: 14px; padding: 1rem; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+    .row { display: flex; gap: .5rem; }
+    input[type="text"] { flex: 1; padding: .75rem 1rem; border-radius: 12px; border: 1px solid #374151; background: #0b1220; color: #e2e8f0; }
+    button { padding: .75rem 1rem; border: 0; border-radius: 12px; cursor: pointer; background: #3b82f6; color: white; font-weight: 600; }
+    button.secondary { background: #6b7280; }
+    ul { list-style: none; padding: 0; margin: 1rem 0 0; }
+    li { display: flex; align-items: center; justify-content: space-between; padding: .75rem 1rem; border-bottom: 1px solid #1f2937; }
+    li:last-child { border-bottom: 0; }
+    .title.done { text-decoration: line-through; opacity: .6; }
+    .empty { text-align: center; padding: 1rem; color: #94a3b8; }
+    .actions { display: flex; gap: .5rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>✅ To‑Do</h1>
+    <div class="card">
+      <div class="row">
+        <input id="newTitle" type="text" placeholder="Add a task and press Enter or click Add…" />
+        <button id="addBtn">Add</button>
+      </div>
+      <ul id="list"></ul>
+      <div id="empty" class="empty" style="display:none;">No tasks yet. Add one above!</div>
+    </div>
+  </div>
+
+  <script>
+    const api = {
+      list: async () => (await fetch('/api/todos')).json(),
+      add: async (title) => (await fetch('/api/todos', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({title})})).json(),
+      toggle: async (id) => (await fetch('/api/todos/'+id, {method:'PATCH'})).json(),
+      remove: async (id) => fetch('/api/todos/'+id, {method:'DELETE'})
+    };
+
+    const listEl = document.getElementById('list');
+    const emptyEl = document.getElementById('empty');
+    const inputEl = document.getElementById('newTitle');
+    const addBtn = document.getElementById('addBtn');
+
+    function render(items) {
+      listEl.innerHTML = '';
+      if (!items.length) {
+        emptyEl.style.display = 'block';
+        return;
+      } else {
+        emptyEl.style.display = 'none';
+      }
+      for (const t of items) {
+        const li = document.createElement('li');
+        const span = document.createElement('span');
+        span.textContent = t.title;
+        span.className = 'title' + (t.done ? ' done' : '');
+        li.appendChild(span);
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.className = 'secondary';
+        toggleBtn.textContent = t.done ? 'Undo' : 'Done';
+        toggleBtn.onclick = async () => { await api.toggle(t.id); load(); };
+
+        const delBtn = document.createElement('button');
+        delBtn.textContent = 'Delete';
+        delBtn.onclick = async () => { await api.remove(t.id); load(); };
+
+        actions.appendChild(toggleBtn);
+        actions.appendChild(delBtn);
+        li.appendChild(actions);
+
+        listEl.appendChild(li);
+      }
+    }
+
+    async function load() {
+      const items = await api.list();
+      render(items);
+    }
+
+    async function add() {
+      const title = inputEl.value.trim();
+      if (!title) return;
+      const res = await fetch('/api/todos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title })
+      });
+      if (res.ok) {
+        inputEl.value = '';
+        await load();
+        inputEl.focus();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || 'Failed to add task');
+      }
+    }
+
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') add();
+    });
+    addBtn.addEventListener('click', add);
+
+    load();
+  </script>
+</body>
+</html>
